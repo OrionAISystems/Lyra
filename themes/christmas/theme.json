@@ -1,0 +1,52 @@
+{
+  "id": "christmas",
+  "name": "Christmas Glow",
+  "description": "Evergreen and cranberry colors with a candlelit tree and drifting snowflakes.",
+  "startMonthDay": "12-01",
+  "endMonthDay": "01-01",
+  "revision": 1,
+  "palettes": {
+    "dark": {
+      "bg": "#101913",
+      "panel": "#17231b",
+      "panel2": "#1d2b22",
+      "panel3": "#26372b",
+      "line": "#354b3b",
+      "text": "#fff5e5",
+      "muted": "#b8c8b7",
+      "chrome": "#131e17",
+      "sidebar": "#142018",
+      "surface": "#1d2b22",
+      "control": "#29382d",
+      "accent": "#f4d28e",
+      "accent2": "#f0acae",
+      "glow": "#d6a95f"
+    },
+    "light": {
+      "bg": "#faf6ec",
+      "panel": "#fffcf5",
+      "panel2": "#edf0e5",
+      "panel3": "#e0e8dc",
+      "line": "#c7d0c2",
+      "text": "#203529",
+      "muted": "#4e6455",
+      "chrome": "#f2f1e7",
+      "sidebar": "#eff0e5",
+      "surface": "#fffcf5",
+      "control": "#e7ece1",
+      "accent": "#27583f",
+      "accent2": "#862e3e",
+      "glow": "#b77935"
+    }
+  },
+  "artwork": {
+    "idle": "assets/christmas-tree.png",
+    "listening": "assets/christmas-tree.png",
+    "processing": "assets/christmas-tree.png",
+    "success": "assets/christmas-tree.png",
+    "error": "assets/christmas-tree.png",
+    "bar": "assets/christmas-tree.png",
+    "empty": "assets/christmas-tree.png",
+    "ambience": "assets/snowflake.png"
+  }
+}
