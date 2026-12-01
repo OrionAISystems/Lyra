@@ -2,7 +2,7 @@
   "name": "lyra",
   "private": true,
   "license": "MIT",
-  "version": "0.5.13",
+  "version": "0.5.14",
   "description": "Lightweight local-first Windows dictation for the Orion ecosystem",
   "type": "module",
   "scripts": {

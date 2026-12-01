@@ -1,6 +1,6 @@
 [package]
 name = "lyra"
-version = "0.5.13"
+version = "0.5.14"
 description = "Local-first Windows dictation for Orion"
 authors = ["OrionAISystems"]
 license = "MIT"

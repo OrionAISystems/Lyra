@@ -2,6 +2,13 @@
 
 Lyra releases are published from the source repository to the public [Lyra-Releases](https://github.com/OrionAISystems/Lyra-Releases) repository. This source copy is the canonical release history; tagged builds mirror it publicly and use the current version section as their release notes.
 
+## [0.5.14] - 2026-12-01
+
+### Added
+
+- Add Plasma Wayland dictation with clipboard delivery and the Super+Shift+Space shortcut.
+- Publish a native x86-64 Arch package for OrionOS. Local recognition requires separate runtime and model setup.
+
 ## [0.5.13] - 2026-10-18
 
 ### Improved
