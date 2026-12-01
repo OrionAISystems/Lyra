@@ -34,3 +34,16 @@ v0.5.5 adds the October seasonal theme, persistent seasonality and motion prefer
 | Installed seasonal catalog downloads and uses a verified remote pack | Pending | | | Requires a published theme catalog and an installed client with network access. |
 
 Automated and browser checks do not establish installed-app behavior. Native floating-window geometry/rendering, physical microphone and recognition hardware, cross-application injection, settings migration on an installed v0.5.4 client, and native updater behavior remain pending until directly observed on the target Windows installation. Browser bar fixtures must not be recorded as native bar or hardware evidence.
+
+## Christmas Glow catalog publication
+
+On 2026-12-01, [the publisher](https://github.com/OrionAISystems/Lyra/actions/runs/46580032352)
+published [Christmas Glow revision 1](https://github.com/OrionAISystems/Lyra-Releases/releases/tag/themes-christmas-v1)
+in signed catalog revision 2. Its local activation window is December 1–31
+each year. October Hearth remains in the catalog.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Public delivery and stable updater | Pass | `node scripts/verify-public-release.mjs --version 0.5.13` verified the signed catalog, four PNGs across both packs, the public changelog, and the v0.5.13 installer, updater manifest, and installer signature. |
+| Production download and offline cache reload | Pass | `cargo test --release --locked --manifest-path src-tauri/Cargo.toml --lib live_published_theme_channel -- --ignored --nocapture` passed against the signed public catalog. |
+| Installed Windows client | Pass | On v0.5.13, **Appearance → Check for themes** activated Christmas Glow and reported a verified remote theme. The tree rendered in both dark and light Appearance previews, in the Processing preview state, and in the idle floating bar. Home rendered the tree and snowflakes with the system's reduced-motion preference active. |
