@@ -6,7 +6,7 @@ import Dictation from "./Dictation";
 import { defaultSettings, type Settings } from "../types";
 import type { LyraState } from "../state/useLyra";
 
-vi.mock("../bridge", () => ({ setShortcutRecording: async () => {}, listenToRecordedShortcut: async () => () => {} }));
+vi.mock("../bridge", () => ({ isLinuxDesktop: false, setShortcutRecording: async () => {}, listenToRecordedShortcut: async () => () => {} }));
 let root: Root;
 let container: HTMLDivElement;
 let settings: Settings;

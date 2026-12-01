@@ -53,6 +53,11 @@ reviewed upstream copies recorded in `licenses/upstream-sources.json`. If a new
 package has no license declaration or notice, generation fails rather than
 silently omitting it. Review any obsolete notices before deleting them.
 
+For Linux x86-64 packaging, fetch the locked Linux Cargo dependencies and
+set `LYRA_NOTICE_PLATFORM=linux` for both commands. The generated inventory
+and license texts go to `licenses/linux/`. OrionOS packages these files
+under the installed Lyra license directory.
+
 The Tauri bundle includes the MIT license, third-party overview, inventory, and
 license texts as resources. CI and tagged release workflows check that the
 notices match the lockfiles before building. Redistributors that alter dependency

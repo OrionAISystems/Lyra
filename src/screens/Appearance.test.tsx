@@ -13,6 +13,7 @@ const bridgeState = vi.hoisted(() => ({
 }));
 
 vi.mock("../bridge", () => ({
+  isLinuxDesktop: false,
   get isTauri() { return bridgeState.isTauri; },
   getThemeContent: bridgeState.getThemeContent,
 }));

@@ -1,5 +1,6 @@
 import { Clock3, Keyboard, Pilcrow, Radio, Send, Timer } from "lucide-react";
 import { useState } from "react";
+import { isLinuxDesktop } from "../bridge";
 import { ShortcutRecorder } from "../components/ShortcutRecorder";
 import { Card, Page, Row, Select, Toggle } from "../components/Controls";
 import type { LyraState } from "../state/useLyra";
@@ -37,6 +38,9 @@ export default function Dictation({ state }: { state: LyraState }) {
             <option value="toggle">Toggle</option>
           </Select>
         </Row>
+        {isLinuxDesktop ? (
+          <Row icon={<Keyboard />} title="Plasma shortcuts" description="Bind lyra --dictate in System Settings to start and stop dictation.">{null}</Row>
+        ) : <>
         <Row
           icon={<Keyboard />}
           title="Global shortcuts"
@@ -86,6 +90,7 @@ export default function Dictation({ state }: { state: LyraState }) {
             </Select>
           </div>
         </Row>
+        </>}
         <Row
           icon={<Timer />}
           title="Auto-stop after silence"
@@ -114,7 +119,9 @@ export default function Dictation({ state }: { state: LyraState }) {
             <option value="600">10 minutes</option>
           </Select>
         </Row>
-        <Row
+        {isLinuxDesktop ? (
+          <Row icon={<Send />} title="Clipboard" description="Lyra copies the final text for you to paste.">{null}</Row>
+        ) : <Row
           icon={<Send />}
           title="Automatic paste"
           description="Paste the final result into the original app"
@@ -124,7 +131,7 @@ export default function Dictation({ state }: { state: LyraState }) {
             checked={s.autoPaste}
             onChange={(v) => void u({ autoPaste: v })}
           />
-        </Row>
+        </Row>}
         <Row
           icon={<Pilcrow />}
           title="Spoken formatting"
@@ -137,6 +144,7 @@ export default function Dictation({ state }: { state: LyraState }) {
           />
         </Row>
       </Card>
+      {!isLinuxDesktop && <>
       <h2 className="section-title">Recovery shortcuts</h2>
       <Card>
         <Row
@@ -167,6 +175,7 @@ export default function Dictation({ state }: { state: LyraState }) {
           Scratchpad shortcut {state.scratchpadHotkey.registered ? "is ready" : "is not registered"} · {state.scratchpadHotkey.hotkey}
         </p>
       )}
+      </>}
       {state.settingsError && <p className="inline-error">{state.settingsError}</p>}
     </Page>
   );

@@ -1,0 +1,33 @@
+_source_dir="$(realpath -- ../..)"
+pkgname=lyra
+pkgver=$(node -p 'require(process.argv[1]).version' "$_source_dir/package.json")
+pkgrel=1
+pkgdesc='Local-first dictation'
+arch=(x86_64)
+url='https://github.com/OrionAISystems/Lyra'
+license=(MIT)
+depends=(glibc gcc-libs webkit2gtk-4.1 libayatana-appindicator alsa-lib pipewire-alsa dbus wl-clipboard)
+makedepends=(rustup nodejs npm)
+# Keep Cargo's LTO profile. GCC LTO objects in ring cannot link with rust-lld.
+options=(!lto !debug)
+
+build() {
+    cd "$_source_dir"
+    npm ci --no-audit --no-fund
+    npm run build
+    cargo fetch --locked --manifest-path src-tauri/Cargo.toml --target x86_64-unknown-linux-gnu
+    LYRA_NOTICE_PLATFORM=linux npm run notices:generate
+    LYRA_NOTICE_PLATFORM=linux npm run notices:check
+    cargo build --release --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+}
+
+package() {
+    cd "$_source_dir"
+    install -Dm755 "src-tauri/target/release/lyra" "$pkgdir/usr/bin/lyra"
+    install -Dm644 src-tauri/linux/com.orionaisystems.lyra.desktop "$pkgdir/usr/share/applications/com.orionaisystems.lyra.desktop"
+    install -Dm644 src-tauri/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/com.orionaisystems.lyra.png"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/lyra/LICENSE"
+    install -Dm644 THIRD_PARTY_NOTICES.md "$pkgdir/usr/share/licenses/lyra/THIRD_PARTY_NOTICES.md"
+    cp -a -- licenses/linux "$pkgdir/usr/share/licenses/lyra/licenses"
+    cp -a -- licenses/upstream licenses/upstream-sources.json "$pkgdir/usr/share/licenses/lyra/licenses/"
+}

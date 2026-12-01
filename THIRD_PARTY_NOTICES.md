@@ -7,15 +7,16 @@ does not relicense those works or grant rights to third-party trademarks.
 
 ## Included dependencies
 
-The versioned [dependency inventory](licenses/dependencies.json) identifies each
-production npm dependency and every crate in the locked Windows x64 Cargo
-resolution, including build tools and crates that may not survive linking.
+The [dependency inventory](licenses/dependencies.json) identifies each
+production npm dependency and every crate in the locked Cargo resolution for
+the packaged target, including build tools and crates that may not survive
+linking. The source checkout contains the Windows x64 inventory.
 It records the upstream license expression, repository, exact-version source
 archive, and paths to preserved license/copyright/NOTICE texts. Providing more
 notices than the final executable needs is intentional.
 
-The installer carries this file, `LICENSE`, and the `licenses/` directory beside
-the installed application. Redistributors must preserve the applicable notices
+The package carries this file, `LICENSE`, and the `licenses/` directory together
+in the installation. Redistributors must preserve the applicable notices
 and satisfy each dependency's terms, rather than treating the whole dependency
 tree as MIT. Source distributions must retain these files too.
 

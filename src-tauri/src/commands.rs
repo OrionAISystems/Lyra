@@ -267,8 +267,10 @@ pub fn initialize(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let settings = app.state::<Arc<Mutex<AppState>>>().inner().clone();
     let hotkey_status = try_register_hotkey(app, settings.clone());
     let scratchpad_hotkey_status = try_register_scratchpad_hotkey(app, settings.clone());
-    if let Err(error) = register_recovery_shortcuts(app, settings) {
-        warn!(error = %error, "one or more recovery shortcuts are unavailable");
+    if cfg!(windows) {
+        if let Err(error) = register_recovery_shortcuts(app, settings) {
+            warn!(error = %error, "one or more recovery shortcuts are unavailable");
+        }
     }
     let tray = create_tray(app)?;
     app.manage(tray);
@@ -333,8 +335,10 @@ pub fn initialize(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         ));
         state.emit_state();
     }
-    track_external_foreground_target(app.clone());
-    schedule_update_checks(app);
+    if cfg!(windows) {
+        track_external_foreground_target(app.clone());
+        schedule_update_checks(app);
+    }
     Ok(())
 }
 
@@ -372,6 +376,13 @@ fn track_external_foreground_target(app: AppHandle) {
 fn try_register_hotkey(app: &AppHandle, state: Arc<Mutex<AppState>>) -> HotkeyStatus {
     let settings = state.lock().expect("state lock poisoned").settings.get();
     let labels = dictation_shortcuts(&settings);
+    if cfg!(target_os = "linux") {
+        return HotkeyStatus {
+            hotkey: labels.join(" · "),
+            registered: false,
+            error: Some("Bind lyra --dictate in Plasma Shortcuts for toggle dictation".into()),
+        };
+    }
     let mut errors = Vec::new();
     for label in &labels {
         let result = parse_shortcut(label).and_then(|shortcut| {
@@ -479,6 +490,13 @@ fn current_scratchpad_hotkey_label(state: &Arc<Mutex<AppState>>) -> String {
 
 fn try_register_scratchpad_hotkey(app: &AppHandle, state: Arc<Mutex<AppState>>) -> HotkeyStatus {
     let label = current_scratchpad_hotkey_label(&state);
+    if cfg!(target_os = "linux") {
+        return HotkeyStatus {
+            hotkey: label,
+            registered: false,
+            error: Some("Protected Scratchpad storage is unavailable on Linux".into()),
+        };
+    }
     let status = parse_shortcut(&label).and_then(|shortcut| {
         register_scratchpad_hotkey(app, state, shortcut).map_err(|error| error.to_string().into())
     });
@@ -934,9 +952,20 @@ fn create_tray(app: &AppHandle) -> Result<TrayController, Box<dyn std::error::Er
         None::<&str>,
     )?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let update = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
+    let update = MenuItem::with_id(
+        app,
+        "update",
+        "Check for updates",
+        cfg!(windows),
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Quit Lyra", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&settings, &bar, &copy, &separator, &update, &quit])?;
+    let dictate = MenuItem::with_id(app, "dictate", "Start / stop dictation", true, None::<&str>)?;
+    let menu = if cfg!(target_os = "linux") {
+        Menu::with_items(app, &[&settings, &bar, &dictate, &copy, &separator, &quit])?
+    } else {
+        Menu::with_items(app, &[&settings, &bar, &copy, &separator, &update, &quit])?
+    };
     let icon = app.default_window_icon().cloned().ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::NotFound,
@@ -949,6 +978,8 @@ fn create_tray(app: &AppHandle) -> Result<TrayController, Box<dyn std::error::Er
         .menu(&menu)
         .tooltip("Lyra dictation")
         .on_menu_event(|app, event| match event.id.as_ref() {
+            #[cfg(target_os = "linux")]
+            "dictate" => toggle_wayland_dictation(app),
             "settings" => {
                 let _ = show_settings_window(app);
             }
@@ -1079,7 +1110,9 @@ pub fn save_settings(
             hotkey: previous.scratchpad_hotkey.clone(),
             registered: parse_shortcut(&previous.scratchpad_hotkey)
                 .ok()
-                .is_some_and(|shortcut| state.app.global_shortcut().is_registered(shortcut)),
+                .is_some_and(|shortcut| {
+                    cfg!(windows) && state.app.global_shortcut().is_registered(shortcut)
+                }),
             error: Some(message.clone()),
         };
         let _ = state.app.emit(
@@ -1133,34 +1166,44 @@ pub fn save_settings(
         .cloned()
         .collect();
     let app = state.app.clone();
-    let result = apply_shortcut_changes(
-        &removed,
-        &added,
-        |binding| {
-            register_binding(&app, shared_state.clone(), binding)
-                .map_err(|error| format!("{}: {error}", canonical_shortcut(binding.0)))
-        },
-        |binding| {
-            app.global_shortcut()
-                .unregister(binding.0)
-                .map_err(|error| error.to_string())
-        },
-        || {
-            state
-                .settings
-                .set(settings.clone())
-                .map_err(|error| error.to_string())
-        },
-    );
+    let result = if cfg!(windows) {
+        apply_shortcut_changes(
+            &removed,
+            &added,
+            |binding| {
+                register_binding(&app, shared_state.clone(), binding)
+                    .map_err(|error| format!("{}: {error}", canonical_shortcut(binding.0)))
+            },
+            |binding| {
+                app.global_shortcut()
+                    .unregister(binding.0)
+                    .map_err(|error| error.to_string())
+            },
+            || {
+                state
+                    .settings
+                    .set(settings.clone())
+                    .map_err(|error| error.to_string())
+            },
+        )
+    } else {
+        settings.auto_paste = false;
+        settings.transcript_history_retention = crate::settings::TranscriptHistoryRetention::Off;
+        state
+            .settings
+            .set(settings.clone())
+            .map_err(|error| error.to_string())
+    };
     let saved = match result {
         Ok(saved) => saved,
         Err(error) => {
             let message = error;
             warn!(error = %message, "shortcut assignment change failed; previous settings preserved");
             state.hotkey_status.error = Some(message.clone());
-            state.hotkey_status.registered = old_bindings
-                .iter()
-                .all(|(key, _)| state.app.global_shortcut().is_registered(*key));
+            state.hotkey_status.registered = cfg!(windows)
+                && old_bindings
+                    .iter()
+                    .all(|(key, _)| state.app.global_shortcut().is_registered(*key));
             state.emit_hotkey_status();
             return Err(message);
         }
@@ -1180,24 +1223,27 @@ pub fn save_settings(
             .scratchpad_activation_mode
             .unwrap_or(saved.activation_mode),
     );
-    state.hotkey_status = HotkeyStatus {
-        hotkey: dictation_shortcuts(&saved).join(" · "),
-        registered: dictation_shortcuts(&saved).iter().all(|label| {
-            parse_shortcut(label).is_ok_and(|key| state.app.global_shortcut().is_registered(key))
-        }),
-        error: None,
-    };
-    state.emit_hotkey_status();
-    state.scratchpad_hotkey_status = HotkeyStatus {
-        hotkey: saved.scratchpad_hotkey.clone(),
-        registered: parse_shortcut(&saved.scratchpad_hotkey)
-            .is_ok_and(|key| state.app.global_shortcut().is_registered(key)),
-        error: None,
-    };
-    let _ = state.app.emit(
-        "lyra://scratchpad-hotkey-status",
-        state.scratchpad_hotkey_status.clone(),
-    );
+    if cfg!(windows) {
+        state.hotkey_status = HotkeyStatus {
+            hotkey: dictation_shortcuts(&saved).join(" · "),
+            registered: dictation_shortcuts(&saved).iter().all(|label| {
+                parse_shortcut(label)
+                    .is_ok_and(|key| state.app.global_shortcut().is_registered(key))
+            }),
+            error: None,
+        };
+        state.emit_hotkey_status();
+        state.scratchpad_hotkey_status = HotkeyStatus {
+            hotkey: saved.scratchpad_hotkey.clone(),
+            registered: parse_shortcut(&saved.scratchpad_hotkey)
+                .is_ok_and(|key| state.app.global_shortcut().is_registered(key)),
+            error: None,
+        };
+        let _ = state.app.emit(
+            "lyra://scratchpad-hotkey-status",
+            state.scratchpad_hotkey_status.clone(),
+        );
+    }
     if previous.max_duration_seconds != saved.max_duration_seconds {
         if let Some(control) = &state.active_capture {
             control.update_max_duration(saved.max_duration_seconds);
@@ -1414,6 +1460,9 @@ pub fn get_update_status(state: State<'_, Arc<Mutex<AppState>>>) -> Result<Updat
 pub async fn check_for_updates(
     state: State<'_, Arc<Mutex<AppState>>>,
 ) -> Result<UpdateStatus, String> {
+    if cfg!(target_os = "linux") {
+        return Err("Linux builds are updated from source".into());
+    }
     let updater = state
         .lock()
         .map_err(|_| "state lock poisoned".to_owned())?
@@ -1426,6 +1475,9 @@ pub async fn check_for_updates(
 pub async fn install_update(
     state: State<'_, Arc<Mutex<AppState>>>,
 ) -> Result<UpdateStatus, String> {
+    if cfg!(target_os = "linux") {
+        return Err("Linux builds are updated from source".into());
+    }
     let (updater, reservation) = {
         let mut state = state.lock().map_err(|_| "state lock poisoned".to_owned())?;
         if state.benchmark_active {
@@ -2117,17 +2169,48 @@ fn schedule_update_checks(app: &AppHandle) {
     });
 }
 
+#[cfg(target_os = "linux")]
+pub fn toggle_wayland_dictation(app: &AppHandle) {
+    let Some(shared) = app.try_state::<Arc<Mutex<AppState>>>() else {
+        return;
+    };
+    let state = shared.inner().clone();
+    let listening = state
+        .lock()
+        .is_ok_and(|state| state.session.state() == DictationState::Listening);
+    let result = if listening {
+        stop_session(
+            state,
+            ActivationSource::Hotkey,
+            SessionDestination::Dictation,
+        )
+    } else {
+        start_session(
+            state,
+            ActivationSource::Hotkey,
+            SessionDestination::Dictation,
+        )
+        .map(|_| ())
+    };
+    if let Err(error) = result {
+        warn!(%error, "Wayland dictation toggle failed");
+    }
+}
+
 fn start_session(
     state: Arc<Mutex<AppState>>,
     source: ActivationSource,
     destination: SessionDestination,
 ) -> Result<bool, String> {
     let state_for_error_reset = state.clone();
+    if cfg!(target_os = "linux") && destination == SessionDestination::Scratchpad {
+        return Err("Protected Scratchpad storage is unavailable on Linux".into());
+    }
     let target = match destination {
-        SessionDestination::Dictation => {
+        SessionDestination::Dictation if cfg!(windows) => {
             Some(capture_foreground_target().map_err(|error| error.to_string())?)
         }
-        SessionDestination::Scratchpad => None,
+        _ => None,
     };
     let (active_capture, app, request_id) = {
         let mut state = state.lock().map_err(|_| "state lock poisoned".to_owned())?;
@@ -2558,7 +2641,7 @@ fn process_capture(
     let mut injection_error = None;
     let mut paste_attempted = false;
     let mut paste_succeeded = false;
-    if destination == SessionDestination::Dictation && settings.auto_paste {
+    if destination == SessionDestination::Dictation && settings.auto_paste && cfg!(windows) {
         paste_attempted = true;
         if let Some(target) = target {
             match injector.paste_with_profile(target, &result.text, &profile) {

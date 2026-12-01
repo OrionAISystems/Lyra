@@ -356,6 +356,10 @@ impl SettingsStore {
             .unwrap_or_else(|_| PathBuf::from("app-data"))
             .join("settings.json");
 
+        let defaults = || Settings {
+            show_bar: !cfg!(target_os = "linux"),
+            ..Settings::default()
+        };
         let settings = match fs::read_to_string(&path) {
             Ok(contents) => match serde_json::from_str::<serde_json::Value>(&contents)
                 .and_then(migrate_settings_value)
@@ -363,16 +367,22 @@ impl SettingsStore {
                 Ok(settings) => settings.normalized(),
                 Err(error) => {
                     warn!(error = %error, "settings file invalid; using defaults");
-                    Settings::default()
+                    defaults()
                 }
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => defaults(),
             Err(error) => {
                 warn!(error = %error, "settings file unavailable; using defaults");
-                Settings::default()
+                defaults()
             }
         };
 
+        #[cfg(target_os = "linux")]
+        let settings = Settings {
+            auto_paste: false,
+            transcript_history_retention: TranscriptHistoryRetention::Off,
+            ..settings
+        };
         let store = Self { path, settings };
         if let Err(error) = store.persist(&store.settings) {
             warn!(error = %error, "could not persist initial settings");

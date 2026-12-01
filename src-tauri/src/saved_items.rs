@@ -498,7 +498,11 @@ fn unprotect_text(_ciphertext: &[u8]) -> io::Result<Vec<u8>> {
 
 pub fn display_app_name(executable: Option<&str>) -> Option<String> {
     let executable = executable?.trim();
-    let stem = Path::new(executable).file_stem()?.to_string_lossy();
+    let filename = executable
+        .trim_end_matches(['\\', '/'])
+        .rsplit(['\\', '/'])
+        .next()?;
+    let stem = Path::new(filename).file_stem()?.to_string_lossy();
     let label = match stem.to_ascii_lowercase().as_str() {
         "code" => "VS Code".to_owned(),
         "chatgpt" => "ChatGPT".to_owned(),
@@ -640,6 +644,10 @@ mod tests {
         assert_eq!(
             display_app_name(Some("C:\\Users\\Person\\notepad.exe")),
             Some("Notepad".to_owned())
+        );
+        assert_eq!(
+            display_app_name(Some("/usr/bin/code")),
+            Some("VS Code".to_owned())
         );
         assert_eq!(display_app_name(None), None);
     }

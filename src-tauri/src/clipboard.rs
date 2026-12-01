@@ -357,10 +357,36 @@ mod platform {
             "Windows clipboard is unavailable".to_owned(),
         ))
     }
-    pub fn set_text(_text: &str) -> Result<u32, BackendError> {
-        Err(BackendError::Unsupported(
-            "Windows clipboard is unavailable".to_owned(),
-        ))
+    pub fn set_text(text: &str) -> Result<u32, BackendError> {
+        use std::{
+            io::Write,
+            process::{Command, Stdio},
+        };
+        if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+            return Err(BackendError::Unsupported(
+                "A Wayland session is required to copy dictation".into(),
+            ));
+        }
+        let mut child = Command::new("wl-copy")
+            .args(["--sensitive", "--type", "text/plain;charset=utf-8"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| BackendError::DeviceFailure("Could not run wl-copy".into()))?;
+        let Some(mut stdin) = child.stdin.take() else {
+            return Err(BackendError::DeviceFailure(
+                "Wayland clipboard input is unavailable".into(),
+            ));
+        };
+        let written = stdin.write_all(text.as_bytes());
+        drop(stdin);
+        if !child.wait().is_ok_and(|status| status.success()) || written.is_err() {
+            return Err(BackendError::DeviceFailure(
+                "Could not copy dictation to the Wayland clipboard".into(),
+            ));
+        }
+        Ok(0)
     }
     pub fn set_text_if_sequence(
         _expected_sequence: u32,

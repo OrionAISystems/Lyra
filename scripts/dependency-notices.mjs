@@ -4,10 +4,12 @@ import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 
 // Offline and deterministic: use the locked dependencies already installed on disk.
-// Include the complete Windows Cargo resolution (including build dependencies),
+// Include the complete selected Cargo resolution (including build dependencies),
 // rather than claiming to infer which crate bytes survive linking.
 const root = resolve(import.meta.dirname, "..");
 const check = process.argv.includes("--check");
+const linux = process.env.LYRA_NOTICE_PLATFORM === "linux";
+const licenseRoot = linux ? "licenses/linux" : "licenses";
 const outputs = new Map();
 const overrides = JSON.parse(readFileSync(join(root, "licenses/upstream-sources.json"), "utf8"));
 const run = (command, args) => execFileSync(command, args, {
@@ -36,11 +38,15 @@ function collect(kind, name, version, license, repository, directory) {
     const content = text(join(directory, file));
     const hash = createHash("sha256").update(content).digest("hex");
     const destination = `licenses/texts/${hash}.txt`;
-    outputs.set(destination, content);
+    outputs.set(`${licenseRoot}/texts/${hash}.txt`, content);
     notices.push({ original: file.replaceAll("\\", "/"), path: destination });
   }
   for (const override of overrides[`${name}@${version}`] ?? []) {
     if (!existsSync(join(root, override.path))) throw new Error(`Missing upstream notice: ${override.path}`);
+    if (linux) {
+      const path = override.path.replace(/^licenses\//, `${licenseRoot}/`);
+      outputs.set(path, text(join(root, override.path)));
+    }
     notices.push(override);
   }
   if (!notices.length) throw new Error(`Missing notice text: ${kind}:${name}@${version}`);
@@ -61,14 +67,14 @@ for (const directory of [...new Set(directories)].sort()) {
     typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url ?? null, directory));
 }
 const metadata = JSON.parse(run("cargo", ["metadata", "--manifest-path", "src-tauri/Cargo.toml", "--locked", "--offline",
-  "--filter-platform", "x86_64-pc-windows-msvc", "--format-version", "1"]));
+  "--filter-platform", linux ? "x86_64-unknown-linux-gnu" : "x86_64-pc-windows-msvc", "--format-version", "1"]));
 const resolved = new Set(metadata.resolve.nodes.map(node => node.id));
 for (const pkg of metadata.packages.filter(pkg => pkg.source && resolved.has(pkg.id))) {
   entries.push(collect("cargo", pkg.name, pkg.version, pkg.license, pkg.repository, dirname(pkg.manifest_path)));
 }
 entries.sort((a, b) => `${a.ecosystem}:${a.name}@${a.version}`.localeCompare(`${b.ecosystem}:${b.name}@${b.version}`, "en"));
-outputs.set("licenses/dependencies.json", JSON.stringify({
-  scope: "Production npm dependencies and Windows x64 Cargo resolution, including build dependencies. Unmodified upstream sources are linked per package.",
+outputs.set(`${licenseRoot}/dependencies.json`, JSON.stringify({
+  scope: `Production npm dependencies and ${linux ? "Linux x86-64" : "Windows x64"} Cargo resolution, including build dependencies. Unmodified upstream sources are linked per package.`,
   packages: entries,
 }, null, 2) + "\n");
 for (const [path, content] of outputs) {
@@ -81,7 +87,7 @@ for (const [path, content] of outputs) {
   }
 }
 // Stale texts can overstate the distributed dependency set. Refuse silent removal.
-for (const file of readdirSync(join(root, "licenses/texts"))) {
-  if (!outputs.has(`licenses/texts/${file}`)) throw new Error(`Review and remove obsolete notice: licenses/texts/${file}`);
+for (const file of readdirSync(join(root, licenseRoot, "texts"))) {
+  if (!outputs.has(`${licenseRoot}/texts/${file}`)) throw new Error(`Review and remove obsolete notice: ${licenseRoot}/texts/${file}`);
 }
 console.log(`${check ? "Verified" : "Generated"} notices for ${entries.length} dependencies; ${outputs.size - 1} distinct license/notice texts.`);

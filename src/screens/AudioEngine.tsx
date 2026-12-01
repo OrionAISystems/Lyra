@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Cpu, Download, Mic, ShieldCheck, Square } from "lucide-react";
 import {
   getBenchmarkResult,
+  isLinuxDesktop,
   isTauri,
   listenToMicrophoneTestEvents,
   listenToBenchmarkEvents,
@@ -318,8 +319,8 @@ export default function AudioEngine({ state }: { state: LyraState }) {
         >
           <div className="microphone-controls">
             <Select label="Runtime" value={variant} disabled={busy || setupStarting || sessionBusy || benchmarkBusy} onChange={setRuntimeChoice}>
-              <option value="cuda">CUDA · NVIDIA GPU</option>
-              <option value="vulkan">Vulkan · compatible GPU</option>
+              {(state.artifacts.length === 0 || state.artifacts.some((artifact) => artifact.variant === "cuda")) && <option value="cuda">CUDA · NVIDIA GPU</option>}
+              {(state.artifacts.length === 0 || state.artifacts.some((artifact) => artifact.variant === "vulkan")) && <option value="vulkan">Vulkan · compatible GPU</option>}
               <option value="cpu">CPU · no GPU required</option>
             </Select>
             <button type="button" className="secondary" disabled={!isTauri || !runtimeArtifact || busy || setupStarting || sessionBusy || benchmarkBusy || runtimeReady} onClick={() => void startRuntimeSetup()}>
@@ -328,7 +329,9 @@ export default function AudioEngine({ state }: { state: LyraState }) {
           </div>
         </Row>
         <div className="runtime-setup-details">
-          <p>CPU works without a dedicated GPU, including AMD laptops. Vulkan needs a compatible graphics driver; CUDA requires NVIDIA hardware.</p>
+          <p>{isLinuxDesktop
+            ? "The Linux CPU runtime requires AVX2 and FMA."
+            : "CPU works without a dedicated GPU, including AMD laptops. Vulkan needs a compatible graphics driver; CUDA requires NVIDIA hardware."}</p>
           {runtimeArtifact && <details key={variant}>
             <summary>Runtime download details · {(runtimeArtifact.sizeBytes / 1024 ** 2).toFixed(1)} MiB</summary>
             <p>Source: {runtimeArtifact.source}</p>

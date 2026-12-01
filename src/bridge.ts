@@ -23,6 +23,7 @@ import type {
   UsageStats,
 } from "./types";
 export const isTauri = "__TAURI_INTERNALS__" in window;
+export const isLinuxDesktop = isTauri && /\bLinux\b/.test(navigator.userAgent);
 export async function command<T>(
   name: string,
   args?: Record<string, unknown>,

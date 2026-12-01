@@ -27,6 +27,8 @@ Remaining installed-updater, hardware-backed recognition, and cross-application 
 
 ## Development
 
+For OrionOS Arch Workstation, see [the Plasma Wayland build and feature coverage](docs/LINUX.md).
+
 ```powershell
 npm install
 npm run typecheck
@@ -80,6 +82,7 @@ The developer [transcription regression benchmark](benchmarks/transcription/READ
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) describes boundaries and data flow.
 - [BUILD-STAGE.md](BUILD-STAGE.md) records what is complete, what is hardware-gated, and the next vertical slices.
+- [docs/EDITNET-PLAN.md](docs/EDITNET-PLAN.md) describes the proposed lightweight local cleanup experiment and its evaluation gates.
 - [docs/MODELS.md](docs/MODELS.md) records pinned runtime/model sources, checksums, licenses, and storage policy.
 - [docs/RELEASES.md](docs/RELEASES.md) records the tag, signing, cross-repository publication, and update-feed contract.
 - [docs/THEMES.md](docs/THEMES.md) records the signed seasonal catalog, authoring format, publication workflow, and validation limits.

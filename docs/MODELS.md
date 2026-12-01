@@ -17,6 +17,12 @@ for attribution, source references, and downstream redistribution boundaries.
 
 Lyra also exposes the official Windows x64 Vulkan fallback (21,967,184 bytes, SHA-256 `b5e7b04a637da4eb25a60253e2db65774998e8dfb48c08b4db763009b82ac7ac`) and CPU fallback (4,730,421 bytes, SHA-256 `5e4ea81046012edcd77fd8848de8eefb5a4ba38cc26f52eb544ab184695a75d6`). Each variant is separately approved, downloaded, verified, and stored under its own versioned runtime directory.
 
+On Linux x86-64, Lyra offers `nemo-speech-0.1.0-linux-x86_64-cpu.tar.gz`
+(4,583,913 bytes, SHA-256 `0f74131d631ad2c694cf0ec53490866bb6461147959589a69fb6fc231944065b`).
+The runtime requires AVX2 and FMA and loads the app-local
+`libnemo_speech_asr_c.so` after archive verification. See the
+[Plasma Wayland build guide](LINUX.md) for application prerequisites.
+
 Lyra verifies downloaded archive bytes against the compile-time pinned SHA-256 above before extracting them. The adjacent official checksum file is listed as a source reference; the runtime does not fetch it. Only an app-local, verified runtime is loadable.
 
 ## Local model

@@ -25,6 +25,28 @@
       "source": "https://raw.githubusercontent.com/knurling-rs/defmt/4a8cdb44891ed57b8ff5a023b6bec7137c48708f/LICENSE-MIT"
     }
   ],
+  "dlopen2@0.8.2": [
+    {
+      "path": "licenses/upstream/openbytedev-dlopen2-cc80e4a0a90d-LICENSE",
+      "source": "https://raw.githubusercontent.com/OpenByteDev/dlopen2/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE"
+    }
+  ],
+  "dlopen2_derive@0.4.3": [
+    {
+      "path": "licenses/upstream/openbytedev-dlopen2-cc80e4a0a90d-LICENSE",
+      "source": "https://raw.githubusercontent.com/OpenByteDev/dlopen2/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE"
+    }
+  ],
+  "libappindicator-sys@0.9.0": [
+    {
+      "path": "licenses/upstream/tauri-apps-libappindicator-eafd1e3682a1-LICENSE-APACHE",
+      "source": "https://raw.githubusercontent.com/tauri-apps/libappindicator-rs/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-APACHE"
+    },
+    {
+      "path": "licenses/upstream/tauri-apps-libappindicator-eafd1e3682a1-LICENSE-MIT",
+      "source": "https://raw.githubusercontent.com/tauri-apps/libappindicator-rs/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-MIT"
+    }
+  ],
   "selectors@0.36.1": [
     {
       "path": "licenses/upstream/MPL-2.0.txt",

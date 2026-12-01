@@ -202,7 +202,7 @@ impl NativeNemoRecognizer {
     ) -> Result<Self, BackendError> {
         let library_path = find_library(runtime_path).ok_or_else(|| {
             BackendError::MissingRuntimeModel(
-                "no NeMo-Speech.cpp DLL found in the verified runtime".to_owned(),
+                "no NeMo-Speech.cpp C ABI library found in the verified runtime".to_owned(),
             )
         })?;
         let api = Arc::new(load_api(&library_path)?);
@@ -862,30 +862,20 @@ fn language_code_value(language: LanguagePreference) -> Option<&'static str> {
     }
 }
 
-fn find_library(root: &Path) -> Option<PathBuf> {
+pub(crate) fn find_library(root: &Path) -> Option<PathBuf> {
+    #[cfg(target_os = "linux")]
+    const LIBRARY_NAME: &str = "libnemo_speech_asr_c.so";
+    #[cfg(not(target_os = "linux"))]
+    const LIBRARY_NAME: &str = "nemo_speech_asr_c.dll";
     let entries = fs::read_dir(root).ok()?;
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_dir() {
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             if let Some(found) = find_library(&path) {
                 return Some(found);
             }
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("dll"))
-        {
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or_default()
-                .to_ascii_lowercase();
-            // The archive includes both the C++ ABI DLL and the stable C ABI
-            // DLL. Only the latter matches the function table above; loading
-            // the generic ASR library first would make an installed runtime
-            // appear broken even though the correct DLL is present.
-            if name == "nemo_speech_asr_c.dll" {
-                return Some(path);
-            }
+        } else if path.is_file() && entry.file_name().eq_ignore_ascii_case(LIBRARY_NAME) {
+            return Some(path);
         }
     }
     None
@@ -1132,13 +1122,21 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_stable_c_abi_library_when_cpp_dll_is_also_present() {
+    fn finds_the_stable_c_abi_library_when_cpp_library_is_also_present() {
         let root =
             std::env::temp_dir().join(format!("lyra-native-loader-{}", uuid::Uuid::new_v4()));
         let bin = root.join("bin");
         fs::create_dir_all(&bin).expect("create test runtime");
-        let cpp = bin.join("nemo_speech_asr.dll");
-        let c_abi = bin.join("nemo_speech_asr_c.dll");
+        #[cfg(windows)]
+        let (cpp, c_abi) = (
+            bin.join("nemo_speech_asr.dll"),
+            bin.join("nemo_speech_asr_c.dll"),
+        );
+        #[cfg(target_os = "linux")]
+        let (cpp, c_abi) = (
+            bin.join("libnemo_speech_asr.so"),
+            bin.join("libnemo_speech_asr_c.so"),
+        );
         fs::write(&cpp, b"cpp").expect("write C++ ABI fixture");
         fs::write(&c_abi, b"c").expect("write C ABI fixture");
 

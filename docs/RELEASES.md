@@ -17,7 +17,14 @@ Signed seasonal themes use a separate publication path; their catalog and versio
 4. Push a protected `vX.Y.Z` tag to the source repository after the relevant `main` checks have passed.
 5. The tag workflow restores the Cargo/release-target cache, repeats the release-mode Rust checks, and runs the single authoritative NSIS/updater build. Authenticode signing is applied when the optional Windows certificate is configured.
 6. CI mirrors the canonical changelog to `Lyra-Releases` and uses the current version section as the public release notes.
-7. The pinned Tauri Action publishes the installer, updater artifact and signature, and `latest.json` to `Lyra-Releases`.
+7. The Arch job builds and installs the native x86-64 package in an isolated Arch container. The pinned Tauri Action uploads the Windows installer, signature, and `latest.json` to a draft in `Lyra-Releases`.
+8. The Windows job adds the verified Arch package and its SHA-256 checksum, publishes the complete draft, then downloads and checks the published Arch package.
+
+Arch users install the `lyra-<version>-1-x86_64.pkg.tar.zst` asset with
+`pacman -U` after checking its accompanying `.sha256` file. Arch package
+updates go through pacman. The Windows updater continues to use
+`latest.json`. Run **Build Lyra Arch Linux package** manually in Actions
+for a package from a branch without publishing a release.
 8. Inspect the public changelog, release assets, and manifest before treating the release as production-ready.
 9. Historical acceptance: from an installed v0.2.0 client, check, download, passively install, restart, and verify v0.3.0. Current installed-hardware and v0.3.2-to-v0.4.x updater scenarios are tracked in [ACCEPTANCE-V0.4.md](ACCEPTANCE-V0.4.md); record observed results there before marking them passed.
 

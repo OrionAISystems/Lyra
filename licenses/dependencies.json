@@ -5925,6 +5925,24 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "zeroize_derive",
+      "version": "1.5.0",
+      "license": "Apache-2.0 OR MIT",
+      "repository": "https://github.com/RustCrypto/utils",
+      "source": "https://crates.io/api/v1/crates/zeroize_derive/1.5.0/download",
+      "notices": [
+        {
+          "original": "LICENSE-APACHE",
+          "path": "licenses/texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt"
+        },
+        {
+          "original": "LICENSE-MIT",
+          "path": "licenses/texts/b8c6939380a400f53e11923d50fcc4dd2fa1ba8339fd9d04cda38a0251b6c9b0.txt"
+        }
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "zeroize",
       "version": "1.9.0",
       "license": "Apache-2.0 OR MIT",

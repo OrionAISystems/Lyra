@@ -4,6 +4,7 @@ import { Mic, Power, Settings2, X } from "lucide-react";
 import {
   copyLastTranscript,
   hideBar,
+  isLinuxDesktop,
   isTauri,
   quitLyra,
   setBarMenuVisible,
@@ -13,6 +14,7 @@ import {
   stopScratchpad,
 } from "./bridge";
 import { Shell } from "./components/Shell";
+import { Page } from "./components/Controls";
 import { ModelSetupProgress } from "./components/ModelSetupProgress";
 import { UpdateProgress } from "./components/UpdateProgress";
 import Home from "./screens/Home";
@@ -268,8 +270,8 @@ export default function App() {
     personalization: <Personalization state={state} />,
     audio: <AudioEngine state={state} />,
     insights: <Insights state={state} />,
-    history: <History state={state} />,
-    scratchpad: <Scratchpad state={state} />,
+    history: isLinuxDesktop ? <Page title="History" subtitle="Protected transcript storage is unavailable on Linux.">{null}</Page> : <History state={state} />,
+    scratchpad: isLinuxDesktop ? <Page title="Scratchpad" subtitle="Protected Scratchpad storage is unavailable on Linux.">{null}</Page> : <Scratchpad state={state} />,
     appearance: <Appearance state={state} />,
     diagnostics: <Diagnostics state={state} />,
   };

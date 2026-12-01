@@ -1,4 +1,4 @@
-name: Lyra Windows release
+name: Lyra release
 
 on:
   push:
@@ -13,8 +13,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  linux:
+    uses: ./.github/workflows/linux-package.yml
+
   release:
-    name: Build and publish NSIS release
+    name: Publish Windows and Arch Linux release assets
+    needs: linux
     runs-on: windows-latest
     steps:
       - name: Checkout tagged source
@@ -68,7 +72,7 @@ jobs:
       - name: Build and test frontend
         run: |
           npm run build
-          npm test -- --run
+          npm test
 
       - name: Format and test Rust
         run: |
@@ -184,7 +188,20 @@ jobs:
           [void]$output.AppendLine("LYRA_RELEASE_BODY")
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $output.ToString(), [System.Text.UTF8Encoding]::new($false))
 
-      - name: Build and publish release artifacts
+      - name: Download the verified Arch package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: lyra-arch-x86_64
+          path: dist-arch
+
+      - name: Check the Arch package for this tag
+        shell: bash
+        working-directory: dist-arch
+        run: |
+          package="lyra-${GITHUB_REF_NAME#v}-1-x86_64.pkg.tar.zst"
+          sha256sum --strict --check "$package.sha256"
+
+      - name: Build and upload Windows artifacts to a draft
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5
         env:
           GITHUB_TOKEN: ${{ steps.release-token.outputs.token }}
@@ -196,7 +213,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Lyra ${{ github.ref_name }}
           releaseBody: ${{ steps.changelog.outputs.release_body }}
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
           owner: OrionAISystems
           repo: Lyra-Releases
@@ -204,3 +221,23 @@ jobs:
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
           args: --bundles nsis
+
+      - name: Publish the Arch package and complete the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+        working-directory: dist-arch
+        run: |
+          package="lyra-${GITHUB_REF_NAME#v}-1-x86_64.pkg.tar.zst"
+          gh release upload "$GITHUB_REF_NAME" "$package" "$package.sha256" --repo OrionAISystems/Lyra-Releases
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --repo OrionAISystems/Lyra-Releases
+
+      - name: Verify the public Arch package
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          package="lyra-${GITHUB_REF_NAME#v}-1-x86_64.pkg.tar.zst"
+          curl --fail --location --silent --show-error --retry 3 \
+            --remote-name "https://github.com/OrionAISystems/Lyra-Releases/releases/download/$GITHUB_REF_NAME/$package" \
+            --remote-name "https://github.com/OrionAISystems/Lyra-Releases/releases/download/$GITHUB_REF_NAME/$package.sha256"
+          sha256sum --strict --check "$package.sha256"

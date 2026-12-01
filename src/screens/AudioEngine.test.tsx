@@ -8,7 +8,7 @@ import type { LyraState } from "../state/useLyra";
 
 const start = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../bridge", () => ({
-  isTauri: true, startSetupArtifact: start, cancelSetupArtifact: vi.fn(),
+  isTauri: true, isLinuxDesktop: false, startSetupArtifact: start, cancelSetupArtifact: vi.fn(),
   getBenchmarkResult: async () => null,
   listenToBenchmarkEvents: async () => [], listenToMicrophoneTestEvents: async () => [],
   stopMicrophoneTest: async () => {}, startMicrophoneTest: vi.fn(), runBenchmark: vi.fn(),

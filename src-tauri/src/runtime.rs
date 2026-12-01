@@ -16,7 +16,6 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 use tracing::{info, warn};
 use uuid::Uuid;
-use zip::ZipArchive;
 
 fn network_failure_message(error: &reqwest::Error) -> &'static str {
     let mut source = std::error::Error::source(error);
@@ -84,11 +83,28 @@ pub const RUNTIME_VULKAN_SHA256: &str =
     "b5e7b04a637da4eb25a60253e2db65774998e8dfb48c08b4db763009b82ac7ac";
 pub const RUNTIME_VULKAN_ARCHIVE_URL: &str = "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.1.0/nemo-speech-0.1.0-windows-x86_64-vulkan.zip";
 pub const RUNTIME_VULKAN_CHECKSUM_URL: &str = "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.1.0/nemo-speech-0.1.0-windows-x86_64-vulkan.zip.sha256";
+#[cfg(not(target_os = "linux"))]
 pub const RUNTIME_CPU_ARCHIVE_SIZE_BYTES: u64 = 4_730_421;
+#[cfg(not(target_os = "linux"))]
 pub const RUNTIME_CPU_SHA256: &str =
     "5e4ea81046012edcd77fd8848de8eefb5a4ba38cc26f52eb544ab184695a75d6";
+#[cfg(not(target_os = "linux"))]
 pub const RUNTIME_CPU_ARCHIVE_URL: &str = "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.1.0/nemo-speech-0.1.0-windows-x86_64-cpu.zip";
+#[cfg(not(target_os = "linux"))]
 pub const RUNTIME_CPU_CHECKSUM_URL: &str = "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.1.0/nemo-speech-0.1.0-windows-x86_64-cpu.zip.sha256";
+#[cfg(target_os = "linux")]
+const LINUX_RUNTIME_SIZE: u64 = 4_583_913;
+#[cfg(target_os = "linux")]
+const LINUX_RUNTIME_SHA256: &str =
+    "0f74131d631ad2c694cf0ec53490866bb6461147959589a69fb6fc231944065b";
+#[cfg(target_os = "linux")]
+const LINUX_RUNTIME_URL: &str = "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.1.0/nemo-speech-0.1.0-linux-x86_64-cpu.tar.gz";
+#[cfg(target_os = "linux")]
+const LINUX_RUNTIME_CHECKSUM_URL: &str = "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.1.0/nemo-speech-0.1.0-linux-x86_64-cpu.tar.gz.sha256";
+#[cfg(target_os = "linux")]
+const RUNTIME_PLATFORM: &str = "linux-x86_64";
+#[cfg(not(target_os = "linux"))]
+const RUNTIME_PLATFORM: &str = "windows-x86_64";
 pub const MODEL_SOURCE_URL: &str = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3";
 pub const MODEL_DOWNLOAD_URL: &str = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/parakeet-tdt-0.6b-v3.q8_0.gguf?download=true";
 pub const NEMOTRON_MODEL_NAME: &str = "nemotron-speech-streaming-en-0.6b.q8_0.gguf";
@@ -337,7 +353,7 @@ impl RuntimeManager {
         self.root
             .join("runtime")
             .join(RUNTIME_VERSION)
-            .join(format!("windows-x86_64-{variant}"))
+            .join(format!("{RUNTIME_PLATFORM}-{variant}"))
     }
 
     #[allow(dead_code)]
@@ -364,18 +380,20 @@ impl RuntimeManager {
     }
 
     pub fn setup_artifacts(&self) -> Vec<SetupArtifact> {
-        let runtime_cuda = self.artifact_spec(SetupArtifactKind::Runtime(RuntimeVariant::Cuda));
-        let runtime_vulkan = self.artifact_spec(SetupArtifactKind::Runtime(RuntimeVariant::Vulkan));
-        let runtime_cpu = self.artifact_spec(SetupArtifactKind::Runtime(RuntimeVariant::Cpu));
-        let model = self.artifact_spec(SetupArtifactKind::ModelParakeet);
-        let nemotron = self.artifact_spec(SetupArtifactKind::ModelNemotron);
-        vec![
-            setup_artifact(&runtime_cuda),
-            setup_artifact(&runtime_vulkan),
-            setup_artifact(&runtime_cpu),
-            setup_artifact(&model),
-            setup_artifact(&nemotron),
+        [
+            SetupArtifactKind::Runtime(RuntimeVariant::Cuda),
+            SetupArtifactKind::Runtime(RuntimeVariant::Vulkan),
+            SetupArtifactKind::Runtime(RuntimeVariant::Cpu),
+            SetupArtifactKind::ModelParakeet,
+            SetupArtifactKind::ModelNemotron,
         ]
+        .into_iter()
+        .filter(|kind| {
+            kind.runtime_variant()
+                .is_none_or(|variant| runtime_variant_supported(variant.as_str()))
+        })
+        .map(|kind| setup_artifact(&self.artifact_spec(kind)))
+        .collect()
     }
 
     pub fn start_setup(
@@ -383,6 +401,11 @@ impl RuntimeManager {
         app: &AppHandle,
         kind: SetupArtifactKind,
     ) -> Result<(), RuntimeError> {
+        if let Some(variant) = kind.runtime_variant() {
+            if !runtime_variant_supported(variant.as_str()) {
+                return Err(RuntimeError::UnsupportedRuntime);
+            }
+        }
         let cancellation = Arc::new(AtomicBool::new(false));
         {
             let mut setup = self.setup.lock().map_err(|_| RuntimeError::StatePoisoned)?;
@@ -493,6 +516,16 @@ impl RuntimeManager {
 
     fn artifact_spec(&self, kind: SetupArtifactKind) -> ArtifactSpec {
         match kind {
+            #[cfg(target_os = "linux")]
+            SetupArtifactKind::Runtime(RuntimeVariant::Cpu) => ArtifactSpec {
+                kind,
+                name: "NeMo-Speech.cpp v0.1.0 · Linux x86-64 CPU",
+                source: LINUX_RUNTIME_URL,
+                size_bytes: LINUX_RUNTIME_SIZE,
+                checksum_source: LINUX_RUNTIME_CHECKSUM_URL,
+                expected_sha256: LINUX_RUNTIME_SHA256,
+                destination: self.runtime_path("cpu"),
+            },
             SetupArtifactKind::Runtime(RuntimeVariant::Cuda) => ArtifactSpec {
                 kind,
                 name: "NeMo-Speech.cpp v0.1.0 · Windows x64 CUDA",
@@ -511,6 +544,7 @@ impl RuntimeManager {
                 expected_sha256: RUNTIME_VULKAN_SHA256,
                 destination: self.runtime_path("vulkan"),
             },
+            #[cfg(not(target_os = "linux"))]
             SetupArtifactKind::Runtime(RuntimeVariant::Cpu) => ArtifactSpec {
                 kind,
                 name: "NeMo-Speech.cpp v0.1.0 · Windows x64 CPU",
@@ -747,24 +781,29 @@ impl RuntimeManager {
 
         let extraction_result = (|| {
             let file = File::open(partial_path)?;
-            let mut archive = ZipArchive::new(file)?;
-            for index in 0..archive.len() {
-                let mut entry = archive.by_index(index)?;
-                let relative = entry
-                    .enclosed_name()
-                    .ok_or_else(|| RuntimeError::UnsafeArchiveEntry(entry.name().to_owned()))?;
-                let destination = extraction_path.join(relative);
-                if entry.is_dir() {
-                    fs::create_dir_all(&destination)?;
-                    continue;
+            #[cfg(target_os = "linux")]
+            extract_linux_runtime(file, &extraction_path)?;
+            #[cfg(not(target_os = "linux"))]
+            {
+                let mut archive = zip::ZipArchive::new(file)?;
+                for index in 0..archive.len() {
+                    let mut entry = archive.by_index(index)?;
+                    let relative = entry
+                        .enclosed_name()
+                        .ok_or_else(|| RuntimeError::UnsafeArchiveEntry(entry.name().to_owned()))?;
+                    let destination = extraction_path.join(relative);
+                    if entry.is_dir() {
+                        fs::create_dir_all(&destination)?;
+                        continue;
+                    }
+                    if let Some(parent) = destination.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    let mut output = File::create(destination)?;
+                    io::copy(&mut entry, &mut output)?;
                 }
-                if let Some(parent) = destination.parent() {
-                    fs::create_dir_all(parent)?;
-                }
-                let mut output = File::create(destination)?;
-                io::copy(&mut entry, &mut output)?;
             }
-            if !contains_dll(&extraction_path) {
+            if !contains_runtime_library(&extraction_path) {
                 return Err(RuntimeError::MissingRuntimeBinary);
             }
             Ok::<(), RuntimeError>(())
@@ -1065,6 +1104,8 @@ pub enum RuntimeError {
     InvalidArtifact(String),
     #[error("unknown runtime variant: {0}")]
     InvalidRuntimeVariant(String),
+    #[error("This runtime variant is unavailable for the current operating system or CPU")]
+    UnsupportedRuntime,
     #[error("another setup artifact is already being installed")]
     Busy,
     #[error("setup installation was cancelled")]
@@ -1089,7 +1130,7 @@ pub enum RuntimeError {
     },
     #[error("unsafe path in runtime archive: {0}")]
     UnsafeArchiveEntry(String),
-    #[error("runtime archive does not contain a DLL")]
+    #[error("runtime archive does not contain a recognition library")]
     MissingRuntimeBinary,
 }
 
@@ -1132,7 +1173,7 @@ fn inspect_runtime(runtime_root: &Path) -> (bool, Option<String>, Option<String>
         let Some(variant) = path
             .file_name()
             .and_then(|name| name.to_str())
-            .and_then(|name| name.strip_prefix("windows-x86_64-"))
+            .and_then(|name| name.strip_prefix(RUNTIME_PLATFORM)?.strip_prefix('-'))
             .map(ToOwned::to_owned)
         else {
             continue;
@@ -1148,8 +1189,11 @@ fn inspect_runtime_variant(
     runtime_root: &Path,
     variant: &str,
 ) -> Option<(bool, Option<String>, Option<String>, bool)> {
-    let path = runtime_root.join(format!("windows-x86_64-{variant}"));
-    if !path.is_dir() || !contains_dll(&path) {
+    if !runtime_variant_supported(variant) {
+        return None;
+    }
+    let path = runtime_root.join(format!("{RUNTIME_PLATFORM}-{variant}"));
+    if !path.is_dir() || !contains_runtime_library(&path) {
         return None;
     }
     let marker = fs::read_to_string(path.join("runtime.json"))
@@ -1166,25 +1210,100 @@ fn inspect_runtime_variant(
 
 fn runtime_sha256_for_variant(variant: &str) -> &'static str {
     match variant {
+        #[cfg(target_os = "linux")]
+        "cpu" => LINUX_RUNTIME_SHA256,
         "vulkan" => RUNTIME_VULKAN_SHA256,
+        #[cfg(not(target_os = "linux"))]
         "cpu" => RUNTIME_CPU_SHA256,
         _ => RUNTIME_SHA256,
     }
 }
 
-fn contains_dll(root: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(root) else {
-        return false;
-    };
-    entries.flatten().any(|entry| {
-        let path = entry.path();
-        if path.is_dir() {
-            contains_dll(&path)
-        } else {
-            path.extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("dll"))
+fn runtime_variant_supported(variant: &str) -> bool {
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    return variant == "cpu"
+        && std::is_x86_feature_detected!("avx2")
+        && std::is_x86_feature_detected!("fma");
+    #[cfg(all(target_os = "linux", not(target_arch = "x86_64")))]
+    return false;
+    #[cfg(not(target_os = "linux"))]
+    matches!(variant, "cpu" | "cuda" | "vulkan")
+}
+
+fn contains_runtime_library(root: &Path) -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::native_nemo::find_library(root).is_some();
+    #[cfg(not(target_os = "linux"))]
+    {
+        let Ok(entries) = fs::read_dir(root) else {
+            return false;
+        };
+        entries.flatten().any(|entry| {
+            let path = entry.path();
+            if path.is_dir() {
+                contains_runtime_library(&path)
+            } else {
+                path.extension()
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("dll"))
+            }
+        })
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn extract_linux_runtime(file: File, root: &Path) -> Result<(), RuntimeError> {
+    const MAX_UNPACKED_BYTES: u64 = 128 * 1024 * 1024;
+    let mut archive =
+        tar::Archive::new(flate2::read::GzDecoder::new(file).take(MAX_UNPACKED_BYTES));
+    let mut links = Vec::new();
+    for entry in archive.entries()? {
+        let mut entry = entry?;
+        let path = entry.path()?.into_owned();
+        if path.components().any(|part| {
+            !matches!(
+                part,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        }) {
+            return Err(RuntimeError::UnsafeArchiveEntry(path.display().to_string()));
         }
-    })
+        let kind = entry.header().entry_type();
+        let destination = root.join(&path);
+        if kind.is_dir() {
+            fs::create_dir_all(destination)?;
+        } else if kind.is_file() {
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut output = OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(destination)?;
+            io::copy(&mut entry, &mut output)?;
+        } else if kind.is_symlink() {
+            let target = entry
+                .link_name()?
+                .ok_or_else(|| RuntimeError::UnsafeArchiveEntry(path.display().to_string()))?;
+            if target.components().count() != 1
+                || !matches!(
+                    target.components().next(),
+                    Some(std::path::Component::Normal(_))
+                )
+            {
+                return Err(RuntimeError::UnsafeArchiveEntry(path.display().to_string()));
+            }
+            links.push((destination, target.into_owned()));
+        } else {
+            return Err(RuntimeError::UnsafeArchiveEntry(path.display().to_string()));
+        }
+    }
+    if archive.into_inner().limit() == 0 {
+        return Err(io::Error::other("Runtime archive exceeds its extraction limit").into());
+    }
+    for (link, target) in links {
+        std::os::unix::fs::symlink(target, link)?;
+    }
+    Ok(())
 }
 
 fn read_model_marker(path: &Path) -> Option<ModelMarker> {
@@ -1399,6 +1518,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "linux"))]
     fn setup_artifacts_expose_pinned_checksums() {
         let manager = RuntimeManager::for_tests(PathBuf::from("C:/Lyra"));
         let artifacts = manager.setup_artifacts();
@@ -1410,6 +1530,50 @@ mod tests {
         assert_eq!(artifacts[4].expected_sha256, NEMOTRON_MODEL_SHA256);
         assert_eq!(artifacts[0].variant.as_deref(), Some("cuda"));
         assert_eq!(artifacts[3].variant, None);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn linux_runtime_archive_installs_the_c_abi_and_rejects_external_links() {
+        fn write_archive(path: &Path, link_target: &str) {
+            let encoder = flate2::write::GzEncoder::new(
+                File::create(path).unwrap(),
+                flate2::Compression::fast(),
+            );
+            let mut archive = tar::Builder::new(encoder);
+            let mut header = tar::Header::new_gnu();
+            let library = b"synthetic library fixture";
+            header.set_size(library.len() as u64);
+            header.set_mode(0o644);
+            archive
+                .append_data(&mut header, "lib/libnemo_speech_asr_c.so.1", &library[..])
+                .unwrap();
+            let mut link = tar::Header::new_gnu();
+            link.set_entry_type(tar::EntryType::Symlink);
+            link.set_size(0);
+            archive
+                .append_link(&mut link, "lib/libnemo_speech_asr_c.so", link_target)
+                .unwrap();
+            archive.into_inner().unwrap().finish().unwrap();
+        }
+
+        let root = std::env::temp_dir().join(format!("lyra-linux-runtime-{}", Uuid::new_v4()));
+        let manager = RuntimeManager::for_tests(root.clone());
+        let spec = manager.artifact_spec(SetupArtifactKind::Runtime(RuntimeVariant::Cpu));
+        fs::create_dir_all(&root).unwrap();
+        let partial = root.join("runtime.tar.gz");
+        write_archive(&partial, "../outside");
+        assert!(matches!(
+            manager.install_runtime_archive(&partial, &spec),
+            Err(RuntimeError::UnsafeArchiveEntry(_))
+        ));
+        assert!(!spec.destination.exists());
+        write_archive(&partial, "libnemo_speech_asr_c.so.1");
+        manager.install_runtime_archive(&partial, &spec).unwrap();
+        assert!(contains_runtime_library(&spec.destination));
+        assert!(!partial.exists());
+        assert_eq!(spec.expected_sha256, LINUX_RUNTIME_SHA256);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -1471,6 +1635,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "linux"))]
     fn active_runtime_marker_keeps_a_user_selected_fallback() {
         let root = std::env::temp_dir().join(format!("lyra-runtime-selection-{}", Uuid::new_v4()));
         let manager = RuntimeManager::for_tests(root.clone());

@@ -1,6 +1,6 @@
 import { Monitor, PanelTop, Power, SunMoon, Sparkles, RefreshCw } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
-import { getThemeContent, isTauri } from "../bridge";
+import { getThemeContent, isLinuxDesktop, isTauri } from "../bridge";
 import { bundledOctober, paletteStyle, themeRefreshMessage, type ThemeContent } from "../themes";
 import { SeasonalArtwork } from "../components/SeasonalArtwork";
 import { Card, Page, Row, Select, Toggle } from "../components/Controls";
@@ -16,6 +16,7 @@ export default function Appearance({ state }: { state: LyraState }) {
   const s = state.settings,
     u = state.updateSettings;
   const seasonal = state.seasonal;
+  const startupLabel = isLinuxDesktop ? "Start at sign-in" : "Start with Windows";
   const [preview, setPreview] = useState<ThemeContent>(seasonal.content ?? bundledOctober);
   const [previewId, setPreviewId] = useState(seasonal.content?.id ?? "october");
   const [previewChosen, setPreviewChosen] = useState(false);
@@ -115,23 +116,23 @@ export default function Appearance({ state }: { state: LyraState }) {
         </Row>
         <Row
           icon={<Power />}
-          title="Start with Windows"
+          title={startupLabel}
           description="Launch Lyra automatically"
         >
           <Toggle
-            label="Start with Windows"
+            label={startupLabel}
             checked={s.launchAtLogin}
             onChange={(v) => void u({ launchAtLogin: v })}
           />
         </Row>
-        <Row icon={<PanelTop />} title="Show dictation bar" description="Keep the floating dictation control visible">
+        <Row icon={<PanelTop />} title="Show dictation bar" description={isLinuxDesktop ? "Use Plasma Window Rules to position the bar." : "Keep the floating dictation control visible"}>
           <Toggle
             label="Show dictation bar"
             checked={s.showBar}
             onChange={(v) => void u({ showBar: v })}
           />
         </Row>
-        <Row icon={<Monitor />} title="Dictation bar placement">
+        {!isLinuxDesktop && <Row icon={<Monitor />} title="Dictation bar placement">
           <Select
             label="Bar placement"
             value={s.barPlacement}
@@ -143,7 +144,7 @@ export default function Appearance({ state }: { state: LyraState }) {
             <option value="primary_display">Primary display</option>
             <option value="fixed_monitor">Fixed monitor</option>
           </Select>
-        </Row>
+        </Row>}
       </Card>
     </Page>
   );

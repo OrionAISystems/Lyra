@@ -7,7 +7,7 @@ import {
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
-import { checkForUpdates, installUpdate, retryHotkey } from "../bridge";
+import { checkForUpdates, installUpdate, isLinuxDesktop, retryHotkey } from "../bridge";
 import { Card, Notice, Page, Row } from "../components/Controls";
 import { buildDiagnosticReport } from "../diagnostics";
 import type { LyraState } from "../state/useLyra";
@@ -74,7 +74,7 @@ export default function Diagnostics({ state }: { state: LyraState }) {
           icon={<Download />}
           title={`Lyra ${state.update.currentVersion}`}
           description={
-            available
+            isLinuxDesktop ? "Update this build from its source checkout." : available
               ? `Version ${state.update.availableVersion} is ready to install`
               : state.update.state === "up_to_date"
                 ? "You’re up to date"
@@ -82,7 +82,7 @@ export default function Diagnostics({ state }: { state: LyraState }) {
                   "Check the public release channel for an update")
           }
         >
-          {available ? (
+          {isLinuxDesktop ? null : available ? (
             <button className="primary" onClick={() => void installUpdate()}>
               <Download size={14} /> Install update
             </button>

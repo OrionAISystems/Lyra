@@ -47,14 +47,22 @@ pub fn run() {
         .compact()
         .try_init();
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            #[cfg(target_os = "linux")]
+            if argv.iter().any(|arg| arg == "--dictate") {
+                commands::toggle_wayland_dictation(app);
+                return;
+            }
+            let _ = argv;
             if let Some(settings) = app.get_webview_window("settings") {
                 let _ = settings.show();
                 let _ = settings.set_focus();
             }
-        }))
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        }));
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    builder
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -101,6 +109,10 @@ pub fn run() {
             );
             app.manage(Arc::new(Mutex::new(state)));
             commands::initialize(app.handle())?;
+            #[cfg(target_os = "linux")]
+            if std::env::args().any(|arg| arg == "--dictate") {
+                commands::toggle_wayland_dictation(app.handle());
+            }
             theme_manager.start();
             Ok(())
         })

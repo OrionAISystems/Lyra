@@ -162,7 +162,7 @@ impl CpalAudioCapture {
 
         if requested_id.is_none() {
             return default_device.map(|device| (device, true)).ok_or_else(|| {
-                BackendError::DeviceFailure("Windows has no default input device".to_owned())
+                BackendError::DeviceFailure("No default audio input device is available".to_owned())
             });
         }
 

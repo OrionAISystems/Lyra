@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Lyra
+Comment=Local-first dictation
+Exec=lyra
+Icon=com.orionaisystems.lyra
+Terminal=false
+Categories=Utility;
+Actions=Dictate;
+
+[Desktop Action Dictate]
+Name=Start or stop dictation
+Exec=lyra --dictate
+X-KDE-Shortcuts=Meta+Shift+Space
