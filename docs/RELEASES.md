@@ -5,7 +5,7 @@ Installer bundles include `LICENSE`, `THIRD_PARTY_NOTICES.md`, and `licenses/`.
 After dependency updates, run `npm run notices:generate` and review the inventory;
 CI and releases verify it with `npm run notices:check` before packaging.
 
-Lyra maintains its MIT-licensed source in [`OrionAISystems/Lyra`](https://github.com/OrionAISystems/Lyra) and publishes release-only files plus the public [`CHANGELOG.md`](https://github.com/OrionAISystems/Lyra-Releases/blob/main/CHANGELOG.md) to the [`OrionAISystems/Lyra-Releases`](https://github.com/OrionAISystems/Lyra-Releases) repository. Installed clients therefore need no GitHub authentication. Release [v0.5.13](https://github.com/OrionAISystems/Lyra-Releases/releases/tag/v0.5.13) (2026-10-18 local time) improves History listing responsiveness and runtime download failure handling. See [ACCEPTANCE-V0.5.13.md](ACCEPTANCE-V0.5.13.md) for validation and publication status. Earlier versioned acceptance documents preserve historical updater and hardware evidence.
+Lyra maintains its MIT-licensed source in [`OrionAISystems/Lyra`](https://github.com/OrionAISystems/Lyra) and publishes release assets, the public README and [`CHANGELOG.md`](https://github.com/OrionAISystems/Lyra-Releases/blob/main/CHANGELOG.md) to the [`OrionAISystems/Lyra-Releases`](https://github.com/OrionAISystems/Lyra-Releases) repository. Installed clients therefore need no GitHub authentication. The [latest stable release](https://github.com/OrionAISystems/Lyra-Releases/releases/latest) is the permanent download link. Versioned acceptance documents preserve historical updater and hardware evidence.
 
 Signed seasonal themes use a separate publication path; their catalog and versioned artwork are described in [THEMES.md](THEMES.md), with acceptance evidence in [ACCEPTANCE-V0.5.5.md](ACCEPTANCE-V0.5.5.md).
 
@@ -16,7 +16,7 @@ Signed seasonal themes use a separate publication path; their catalog and versio
 3. Pull requests and pushes to `main` run the frontend checks, release-mode Rust tests, and formatting checks. A trusted push to `main` also performs the unbundled Tauri release build and warms the default-branch Cargo/release-target cache used by tagged releases.
 4. Push a protected `vX.Y.Z` tag to the source repository after the relevant `main` checks have passed.
 5. The tag workflow restores the Cargo/release-target cache, repeats the release-mode Rust checks, and runs the single authoritative NSIS/updater build. Authenticode signing is applied when the optional Windows certificate is configured.
-6. CI mirrors the canonical changelog to `Lyra-Releases` and uses the current version section as the public release notes.
+6. CI mirrors the canonical [release README](RELEASE-README.md) and changelog to `Lyra-Releases` and uses the current version section as the public release notes, with links to installation instructions, source and changelog.
 7. The Arch job builds and installs the native x86-64 package in an isolated Arch container. The pinned Tauri Action uploads the Windows installer, signature, and `latest.json` to a draft in `Lyra-Releases`.
 8. The Windows job adds the verified Arch package and its SHA-256 checksum, publishes the complete draft, then downloads and checks the published Arch package.
 
@@ -25,8 +25,31 @@ Arch users install the `lyra-<version>-1-x86_64.pkg.tar.zst` asset with
 updates go through pacman. The Windows updater continues to use
 `latest.json`. Run **Build Lyra Arch Linux package** manually in Actions
 for a package from a branch without publishing a release.
-8. Inspect the public changelog, release assets, and manifest before treating the release as production-ready.
-9. Historical acceptance: from an installed v0.2.0 client, check, download, passively install, restart, and verify v0.3.0. Current installed-hardware and v0.3.2-to-v0.4.x updater scenarios are tracked in [ACCEPTANCE-V0.4.md](ACCEPTANCE-V0.4.md); record observed results there before marking them passed.
+9. CI verifies the public README and changelog blobs match the mirrored documentation. The app-only public verifier checks that the latest stable release and `latest.json` resolve to the published tag, then verifies the Windows installer and its Tauri signature. The Arch package is checked separately.
+10. Historical acceptance: from an installed v0.2.0 client, check, download, passively install, restart, and verify v0.3.0. Current installed-hardware and v0.3.2-to-v0.4.x updater scenarios are tracked in [ACCEPTANCE-V0.4.md](ACCEPTANCE-V0.4.md); record observed results there before marking them passed.
+
+## Public discovery
+
+The source README introduces the application and links to the latest stable
+download. Edit `docs/RELEASE-README.md` here to change the release repository
+README and mirror it on the next tagged release. Keep permanent links for the
+latest release, source, installation guidance and changelog instead of embedding
+a release version in the README. GitHub updates the latest link when the
+workflow publishes the stable release.
+
+Both repositories use descriptive GitHub About text and topics for dictation,
+speech-to-text, voice typing, speech recognition, local-first use, offline use,
+Parakeet, Windows, Arch Linux and open source. The source repository homepage
+links to the latest stable download; the release repository homepage links to
+the source. Update those homepage links when an official website is available.
+These settings are maintained by repository administrators. The existing
+release GitHub App only needs contents write access to mirror documentation and
+publish artifacts.
+
+To repeat the public app check without downloading the unrelated seasonal
+theme assets, run `node scripts/verify-public-release.mjs --app-only --version X.Y.Z`
+with the expected stable version. The full public verifier still covers both
+application and artwork feeds.
 
 Seasonal art uses a separate `workflow_dispatch` path. It signs decoded catalog bytes with the existing Tauri updater key, publishes PNGs to a `themes-<id>-v<revision>` prerelease with `make_latest=false`, verifies each uploaded asset, then commits only `themes/catalog.json` to `Lyra-Releases/main`. This does not invoke or change the app updater feed. See [THEMES.md](THEMES.md) for input requirements and acceptance checks.
 

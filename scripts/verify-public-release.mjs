@@ -35,10 +35,13 @@ function parseArgs(args) {
   if (args.length === 2 && args[0] === "--version" && /^\d+\.\d+\.\d+$/.test(args[1])) {
     return { mode: "full", version: args[1] };
   }
+  if (args.length === 3 && args[0] === "--app-only" && args[1] === "--version" && /^\d+\.\d+\.\d+$/.test(args[2])) {
+    return { mode: "app", version: args[2] };
+  }
   if (args.length === 3 && args[0] === "--themes-only" && args[1] === "--latest-version" && /^\d+\.\d+\.\d+$/.test(args[2])) {
     return { mode: "themes", version: args[2] };
   }
-  fail("Usage: npm run verify:public-release -- --version <X.Y.Z>\n   npm run verify:public-themes -- --latest-version <stable X.Y.Z>");
+  fail("Usage: npm run verify:public-release -- --version <X.Y.Z>\n   npm run verify:public-release -- --app-only --version <X.Y.Z>\n   npm run verify:public-themes -- --latest-version <stable X.Y.Z>");
 }
 
 async function readBounded(response, maxBytes, label) {
@@ -239,15 +242,16 @@ async function main() {
     return;
   }
   const app = await verifyPublicAppRelease(version, publicKeyText);
-  const themes = await verifyPublicThemeCatalog(publicKeyText);
+  const themes = mode === "full" ? await verifyPublicThemeCatalog(publicKeyText) : null;
   await verifyPublicChangelog(version);
   const finalStableTag = await readStableTag();
   if (finalStableTag !== app.expectedTag) fail(`Stable latest release changed during full verification (now ${finalStableTag})`);
-  process.stdout.write([
+  const summary = [
     `Verified public changelog and stable app release ${app.expectedTag}; GitHub latest remained ${app.stableLatest}.`,
     `Verified ${app.installerName} (${app.installerBytes} bytes) and its published Tauri signature.`,
-    `Verified signed seasonal catalog revision ${themes.revision} (${themes.themes} themes, ${themes.images} unique PNGs, ${themes.bytes} bytes).`,
-  ].join("\n") + "\n");
+  ];
+  if (themes) summary.push(`Verified signed seasonal catalog revision ${themes.revision} (${themes.themes} themes, ${themes.images} unique PNGs, ${themes.bytes} bytes).`);
+  process.stdout.write(summary.join("\n") + "\n");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

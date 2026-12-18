@@ -2,7 +2,10 @@
 
 The x86-64 OrionOS Arch Workstation installer bundles Lyra and sets
 Super+Shift+Space as the default dictation shortcut in Plasma. For a
-standalone build, use the Arch packages below and run from a logged-in
+standalone installation, download the `.pkg.tar.zst` package and its `.sha256`
+file from the [latest release](https://github.com/OrionAISystems/Lyra-Releases/releases/latest),
+verify the checksum and install the package with `sudo pacman -U`. To build
+from source instead, use the Arch packages below. Run Lyra from a logged-in
 Plasma Wayland session. Cloud transcription requires an unlocked Secret
 Service provider, such as KWallet with its Secret Service interface enabled.
 
@@ -28,7 +31,7 @@ On an AVX2/FMA-capable x86-64 CPU, Audio & Engine offers the pinned Linux CPU
 runtime. Approve runtime and model setup separately. The Linux runtime uses
 the same NeMo C ABI and model pins as Windows, with a separate verified
 archive and installation directory. The Windows updater feed remains
-Windows-specific. Linux builds currently produce a local executable.
+Windows-specific. Arch packages are updated with pacman.
 
 To qualify on OrionOS, verify microphone selection and level, complete a
 local-only dictation with a reviewed audio sample, paste into another app,

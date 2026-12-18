@@ -152,7 +152,7 @@ jobs:
           token: ${{ steps.release-token.outputs.token }}
           path: release-repo
 
-      - name: Sync public changelog
+      - name: Sync public release README and changelog
         id: changelog
         shell: pwsh
         env:
@@ -169,22 +169,28 @@ jobs:
             throw "Changelog notes for $env:RELEASE_TAG are empty."
           }
 
+          Copy-Item -LiteralPath docs/RELEASE-README.md -Destination release-repo/README.md -Force
           Copy-Item -LiteralPath CHANGELOG.md -Destination release-repo/CHANGELOG.md -Force
           git -C release-repo config user.name "lyra-release-bot"
           git -C release-repo config user.email "lyra-release-bot@users.noreply.github.com"
-          git -C release-repo add CHANGELOG.md
-          $pending = git -C release-repo status --short
-          if ([string]::IsNullOrWhiteSpace($pending)) {
-            Write-Host "Public changelog is already current."
+          git -C release-repo add README.md CHANGELOG.md
+          if ($LASTEXITCODE -ne 0) { throw "Could not stage public release documentation." }
+          $pending = @(git -C release-repo diff --cached --name-only)
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect public release documentation." }
+          if ($pending.Count -eq 0) {
+            Write-Host "Public release README and changelog are already current."
           } else {
-            git -C release-repo commit -m "docs: sync changelog for v$version"
+            git -C release-repo commit -m "docs: sync public release documentation for v$version"
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit public release documentation." }
             git -C release-repo push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw "Could not publish public release documentation." }
           }
 
           $output = [System.Text.StringBuilder]::new()
           [void]$output.AppendLine("release_body<<LYRA_RELEASE_BODY")
           [void]$output.AppendLine($notesText)
-          [void]$output.AppendLine("Full changelog: https://github.com/OrionAISystems/Lyra-Releases/blob/main/CHANGELOG.md")
+          [void]$output.AppendLine("")
+          [void]$output.AppendLine("[Install Lyra](https://github.com/OrionAISystems/Lyra-Releases#installation) · [Source code](https://github.com/OrionAISystems/Lyra) · [Full changelog](https://github.com/OrionAISystems/Lyra-Releases/blob/main/CHANGELOG.md)")
           [void]$output.AppendLine("LYRA_RELEASE_BODY")
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $output.ToString(), [System.Text.UTF8Encoding]::new($false))
 
@@ -241,3 +247,24 @@ jobs:
             --remote-name "https://github.com/OrionAISystems/Lyra-Releases/releases/download/$GITHUB_REF_NAME/$package" \
             --remote-name "https://github.com/OrionAISystems/Lyra-Releases/releases/download/$GITHUB_REF_NAME/$package.sha256"
           sha256sum --strict --check "$package.sha256"
+
+      - name: Verify public release discovery links
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+        run: |
+          $repo = "OrionAISystems/Lyra-Releases"
+          foreach ($file in @("README.md", "CHANGELOG.md")) {
+            $expected = git -C release-repo rev-parse "HEAD:$file"
+            if ($LASTEXITCODE -ne 0) { throw "Could not resolve the published $file blob." }
+            $actual = gh api "repos/$repo/contents/${file}?ref=main" --jq .sha
+            if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) { throw "Public $file does not match the release documentation." }
+          }
+          Write-Host "Public release README and changelog verified."
+
+      - name: Verify latest public Windows download and updater feed
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          node scripts/verify-public-release.mjs --app-only --version $version
+          if ($LASTEXITCODE -ne 0) { throw "Public release verification failed." }
